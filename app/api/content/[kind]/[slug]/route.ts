@@ -26,10 +26,12 @@ export async function PUT(request: Request, context: Context) {
   const input = await request.json().catch(() => null);
   if (!input || typeof input !== "object" || Array.isArray(input)) return Response.json({ error: "Invalid content" }, { status: 400 });
   try {
-    if (item.kind === "blogs") await writeBlog(validateBlog(input), item.slug);
-    else if (item.kind === "calculators") await writeCalculator(validateCalculator(input), item.slug, typeof input.updated_at === "string" ? input.updated_at : "");
-    else await writePage(validatePage(input), item.slug);
-    const warning = await notifySite(item.kind, item.slug);
+    const previous = await read(item.kind, item.slug);
+    let published = false;
+    if (item.kind === "blogs") { const record = validateBlog(input); published = record.status === "published"; await writeBlog(record, item.slug); }
+    else if (item.kind === "calculators") { const record = validateCalculator(input); published = record.status === "published"; await writeCalculator(record, item.slug, typeof input.updated_at === "string" ? input.updated_at : ""); }
+    else { const record = validatePage(input); published = record.status === "published"; await writePage(record, item.slug); }
+    const warning = published || previous?.status === "published" ? await notifySite(item.kind, item.slug) : null;
     return Response.json({ ok: true, warning });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Could not save content" }, { status: 400 });

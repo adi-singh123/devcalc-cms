@@ -22,7 +22,7 @@ export async function POST(request: Request, context: Context) {
   try {
     const record = validateBlog(input);
     await writeBlog(record);
-    const warning = await notifySite("blogs", record.slug);
+    const warning = record.status === "published" ? await notifySite("blogs", record.slug) : null;
     return Response.json({ ok: true, slug: record.slug, warning });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not save article";
