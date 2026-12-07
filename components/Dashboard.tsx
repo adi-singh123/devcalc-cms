@@ -8,6 +8,7 @@ import PageEditor from "@/components/PageEditor";
 
 type Kind = "blogs" | "calculators" | "pages";
 type Item = { slug: string; title: string; status: string; updated_at: string };
+type BlogFilter = "all" | "draft" | "published" | "archived";
 export type RecordData = Record<string, unknown>;
 
 const newBlog: RecordData = {
@@ -27,6 +28,7 @@ export default function Dashboard() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
+  const [blogFilter, setBlogFilter] = useState<BlogFilter>("draft");
   const [dirty, setDirty] = useState(false);
   const [revision, setRevision] = useState(0);
 
@@ -41,7 +43,7 @@ export default function Dashboard() {
 
   function changeKind(next: Kind) {
     if (next === kind || !canLeave()) return;
-    setKind(next); setSelected(null); setRecord(null); setQuery(""); setError(""); setDirty(false);
+    setKind(next); setSelected(null); setRecord(null); setQuery(""); setBlogFilter("draft"); setError(""); setDirty(false);
   }
 
   const loadList = useCallback(async (type: Kind) => {
@@ -126,6 +128,11 @@ export default function Dashboard() {
     router.refresh();
   }
 
+  const visibleItems = items.filter((item) => {
+    const matchesSearch = `${item.title} ${item.slug}`.toLowerCase().includes(query.toLowerCase());
+    return matchesSearch && (kind !== "blogs" || blogFilter === "all" || item.status === blogFilter);
+  });
+
   return <>
     <header><strong>DevCalc CMS</strong><button onClick={signOut}>Sign out</button></header>
     <main>
@@ -133,7 +140,7 @@ export default function Dashboard() {
       <div className="row"><button className={kind === "blogs" ? "primary" : ""} onClick={() => changeKind("blogs")}>Blogs</button><button className={kind === "calculators" ? "primary" : ""} onClick={() => changeKind("calculators")}>Calculators</button><button className={kind === "pages" ? "primary" : ""} onClick={() => changeKind("pages")}>Site pages</button>{dirty && <span className="pill">Unsaved changes</span>}</div>
       {error && <p className="error" role="alert">{error}</p>}{message && <p className="success" role="status">{message}</p>}
       <div className="grid">
-        <aside className="card"><div className="row between"><h2>{kind === "blogs" ? "Articles" : kind === "calculators" ? "Calculators" : "Site pages"} ({items.length})</h2>{kind === "blogs" && <button className="primary" onClick={() => { if (!canLeave()) return; setSelected(null); setRecord(structuredClone(newBlog)); setRevision((current) => current + 1); setDirty(false); setMessage(""); setError(""); }}>New</button>}</div><input aria-label="Search content" placeholder="Search title or slug" value={query} onChange={(event) => setQuery(event.target.value)} /><div className="list">{items.filter((item) => `${item.title} ${item.slug}`.toLowerCase().includes(query.toLowerCase())).map((item) => <button key={item.slug} className={selected === item.slug ? "active" : ""} onClick={() => open(item.slug)}><strong>{item.title}</strong><br /><span className="muted">{item.slug}</span> <span className="pill">{item.status}</span></button>)}{!items.some((item) => `${item.title} ${item.slug}`.toLowerCase().includes(query.toLowerCase())) && <p className="muted">{query ? "No matching content." : "No content in this category."}</p>}</div></aside>
+        <aside className="card"><div className="row between"><h2>{kind === "blogs" ? "Articles" : kind === "calculators" ? "Calculators" : "Site pages"} ({visibleItems.length})</h2>{kind === "blogs" && <button className="primary" onClick={() => { if (!canLeave()) return; setSelected(null); setRecord(structuredClone(newBlog)); setRevision((current) => current + 1); setDirty(false); setMessage(""); setError(""); }}>New</button>}</div>{kind === "blogs" && <div className="content-filter" aria-label="Blog visibility filter">{(["draft", "published", "archived", "all"] as const).map((filter) => <button key={filter} type="button" className={blogFilter === filter ? "active" : ""} onClick={() => setBlogFilter(filter)}>{filter === "all" ? "All" : `${filter[0].toUpperCase()}${filter.slice(1)}`}</button>)}</div>}<input aria-label="Search content" placeholder="Search title or slug" value={query} onChange={(event) => setQuery(event.target.value)} /><div className="list">{visibleItems.map((item) => <button key={item.slug} className={selected === item.slug ? "active" : ""} onClick={() => open(item.slug)}><strong>{item.title}</strong><br /><span className="muted">{item.slug}</span> <span className="pill">{item.status}</span></button>)}{!visibleItems.length && <p className="muted">{query ? "No matching content." : kind === "blogs" && blogFilter === "draft" ? "No blog drafts. Run the calculator-blog workflow or create one." : "No content in this category."}</p>}</div></aside>
         <section className="card">{!record ? <p className="muted">Select an item{kind === "blogs" ? " or create a new article" : ""}.</p> : <><div className="row between"><div><h2>{selected ? `Edit ${kind === "blogs" ? "article" : kind === "calculators" ? "calculator" : "site page"}` : "New article"}</h2><p className="muted">{selected ? `/${kind === "blogs" ? "blog/" : ""}${selected}` : "Save as draft before publishing."}</p></div>{selected && <div className="row"><button className="danger" disabled={busy || record.status === "archived"} onClick={archive}>Archive</button>{kind === "blogs" && <button className="danger" disabled={busy} onClick={deleteBlog}>Delete permanently</button>}</div>}</div>{kind === "blogs" ? <BlogEditor key={`blog-${selected ?? "new"}-${revision}`} value={record} busy={busy} onSave={save} onDirty={() => setDirty(true)} /> : kind === "calculators" ? <CalculatorEditor key={`calc-${selected}-${revision}`} value={record} busy={busy} onSave={save} onDirty={() => setDirty(true)} /> : <PageEditor key={`page-${selected}-${revision}`} value={record} busy={busy} onSave={save} onDirty={() => setDirty(true)} />}</>}</section>
       </div>
     </main>

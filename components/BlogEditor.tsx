@@ -41,6 +41,7 @@ export default function BlogEditor({ value, busy, onSave, onDirty }: { value: Re
   const set = (key: string, next: unknown) => { onDirty(); setDraft((current) => ({ ...current, [key]: next })); };
   const faq = (index: number, patch: Partial<Faq>) => set("faqs", faqs.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
   const source = (index: number, patch: Partial<Source>) => set("sources", sources.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
+  const saveAs = (status: "draft" | "published") => void onSave({ ...draft, status, content: [{ heading: "", paragraphs: [], bodyHtml: articleHtml }] });
 
   async function uploadFeatured(file: File) {
     setUploadError(""); setUploading(true);
@@ -57,14 +58,18 @@ export default function BlogEditor({ value, busy, onSave, onDirty }: { value: Re
 
   return <form className="stack" onSubmit={(event) => {
     event.preventDefault();
-    void onSave({ ...draft, content: [{ heading: "", paragraphs: [], bodyHtml: articleHtml }] });
+    saveAs(draft.status === "published" ? "published" : "draft");
   }}>
+    <div className="review-summary">
+      <div><strong>{draft.status === "published" ? "Published article" : "Private draft"}</strong><p>{draft.status === "published" ? "This article is public and eligible for the sitemap." : "This article is visible only in CMS until you publish it."}</p></div>
+      <div className="review-summary-stats"><span>{wordCount.toLocaleString()} words</span><span>{sections.length} sections</span><span>{sources.length} sources</span><span>{faqs.length} FAQs</span></div>
+    </div>
     <div className="editor-tabs" role="tablist" aria-label="Article editing sections">
       {(["content", "seo", "details"] as const).map((item) => <button key={item} type="button" role="tab" aria-selected={panel === item} className={panel === item ? "active" : ""} onClick={() => setPanel(item)}>{item === "seo" ? "SEO" : item === "content" ? "Content" : "Details & FAQ"}</button>)}
     </div>
 
     {panel === "content" && <div className="stack" role="tabpanel">
-      <div className="row between"><h3>Article content</h3><button type="button" onClick={() => setPreview(!preview)}>{preview ? "Return to editor" : "Preview article"}</button></div>
+      <div className="row between"><h3>Article content</h3><div className="row"><button type="button" onClick={() => setPreview(!preview)}>{preview ? "Return to editor" : "Preview article"}</button>{draft.status === "published" && <a className="button-link" href={`https://www.devcalc.in/blog/${String(draft.slug)}`} target="_blank" rel="noreferrer">Open live article ↗</a>}</div></div>
       {preview ? <iframe className="article-preview-frame" title="Article preview" sandbox="" srcDoc={previewDocument(draft, articleHtml, faqs)} /> : <>
         <Field label="Slug" value={draft.slug} onChange={(next) => set("slug", next.toLowerCase().replace(/[^a-z0-9-]/g, "-"))} hint="The URL stays fixed after the first save." required />
         <Field label="Page title" value={draft.title} onChange={(next) => set("title", next)} required />
@@ -86,11 +91,10 @@ export default function BlogEditor({ value, busy, onSave, onDirty }: { value: Re
     </div>}
 
     {panel === "details" && <div className="stack" role="tabpanel">
-      <p className="muted">{wordCount} article words · {faqs.length} FAQs · {sources.length} sources. Check facts, links and image descriptions before publishing.</p>
+      <p className="muted">Check the article, linked calculators, sources and image alt text before publishing. FAQ blocks are optional and are not used by the calculator-blog automation.</p>
       <div className="row"><Field label="Category" value={draft.category} onChange={(next) => set("category", next)} required /><Field label="Author" value={draft.author} onChange={(next) => set("author", next)} required /></div>
       <div className="row"><Field label="Publication date (ISO)" value={draft.published_at} onChange={(next) => set("published_at", next)} required /><Field label="Reading time" value={draft.reading_time} onChange={(next) => set("reading_time", next)} required /></div>
-      <div className="row between"><h3>FAQ</h3><button type="button" onClick={() => set("faqs", [...faqs, { question: "", answer: "" }])}>Add question</button></div>
-      {faqs.map((item, index) => <div className="section stack" key={index}><Field label="Question" value={item.question} onChange={(next) => faq(index, { question: next })} /><Field label="Answer" value={item.answer} onChange={(next) => faq(index, { answer: next })} multiline /><button type="button" className="danger" onClick={() => set("faqs", faqs.filter((_, itemIndex) => itemIndex !== index))}>Remove question</button></div>)}
+      {faqs.length > 0 && <div className="section stack"><div className="row between"><div><h3>Existing FAQs</h3><p className="muted">This draft does not need FAQs. Remove them if they are not useful.</p></div><button type="button" className="danger" onClick={() => set("faqs", [])}>Remove all FAQs</button></div>{faqs.map((item, index) => <div className="stack" key={index}><Field label="Question" value={item.question} onChange={(next) => faq(index, { question: next })} /><Field label="Answer" value={item.answer} onChange={(next) => faq(index, { answer: next })} multiline /><button type="button" className="danger" onClick={() => set("faqs", faqs.filter((_, itemIndex) => itemIndex !== index))}>Remove question</button></div>)}</div>}
       <div className="row between"><h3>Sources</h3><button type="button" onClick={() => set("sources", [...sources, { title: "", url: "", publisher: "" }])}>Add source</button></div>
       {sources.map((item, index) => <div className="section stack" key={index}><Field label="Title" value={item.title} onChange={(next) => source(index, { title: next })} /><Field label="Source HTTPS URL" value={item.url} onChange={(next) => source(index, { url: next })} /><Field label="Publisher" value={item.publisher} onChange={(next) => source(index, { publisher: next })} /><Field label="Published date" value={item.publishedDate} onChange={(next) => source(index, { publishedDate: next })} /><button type="button" className="danger" onClick={() => set("sources", sources.filter((_, itemIndex) => itemIndex !== index))}>Remove source</button></div>)}
       <RelatedCalculatorPicker value={Array.isArray(draft.related_calculator_slugs) ? draft.related_calculator_slugs as string[] : []} onChange={(next) => set("related_calculator_slugs", next)} />
@@ -98,6 +102,6 @@ export default function BlogEditor({ value, busy, onSave, onDirty }: { value: Re
       <label><input style={{ width: "auto" }} type="checkbox" checked={Boolean(draft.is_featured)} onChange={(event) => set("is_featured", event.target.checked)} /> Featured article</label>
     </div>}
 
-    <div className="editor-save"><StatusField value={draft.status} onChange={(next) => set("status", next)} /><button className="primary" disabled={busy || uploading} type="submit">{busy ? "Saving…" : `Save ${String(draft.status)}`}</button></div>
+    <div className="editor-save"><StatusField value={draft.status} onChange={(next) => set("status", next)} /><div className="row"><button disabled={busy || uploading} type="button" onClick={() => saveAs("draft")}>{busy ? "Saving…" : "Save draft"}</button><button className="primary" disabled={busy || uploading} type="button" onClick={() => { if (window.confirm("Publish this article to DevCalc? It will become public and appear in the sitemap.")) saveAs("published"); }}>{busy ? "Saving…" : draft.status === "published" ? "Save published changes" : "Publish article"}</button></div></div>
   </form>;
 }
