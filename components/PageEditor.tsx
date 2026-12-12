@@ -26,16 +26,18 @@ function convertLegacyPage(html: string) {
 
 export default function PageEditor({ value, busy, onSave, onDirty }: { value: RecordData; busy: boolean; onSave: (value: RecordData) => Promise<void>; onDirty: () => void }) {
   const [draft, setDraft] = useState<RecordData>(value);
-  const [panel, setPanel] = useState<Panel>("content");
+  const [panel, setPanel] = useState<Panel>(["blog", "calculators"].includes(String(value.slug)) ? "seo" : "content");
   const [converted, setConverted] = useState(!legacyHtml(String(value.body_html ?? "")));
   const [preview, setPreview] = useState(false);
   const set = (key: string, next: unknown) => { onDirty(); setDraft((current) => ({ ...current, [key]: next })); };
   const path = String(draft.canonical_path ?? `/${draft.slug}`);
+  const seoOnly = ["blog", "calculators"].includes(String(draft.slug));
+  const panels: Panel[] = seoOnly ? ["seo"] : ["content", "seo"];
 
   return <form className="stack" onSubmit={(event) => { event.preventDefault(); void onSave(draft); }}>
-    <p className="muted">Route: {path}. The URL stays fixed. Content and search metadata are saved to the existing DevCalc page.</p>
+    <p className="muted">Route: {path}. The URL stays fixed. {seoOnly ? "This is a code-owned listing layout, so only its search metadata can be changed here." : "Content and search metadata are saved to the existing DevCalc page."}</p>
     <div className="editor-tabs" role="tablist" aria-label="Site page editing sections">
-      {(["content", "seo"] as const).map((item) => <button key={item} type="button" role="tab" aria-selected={panel === item} className={panel === item ? "active" : ""} onClick={() => setPanel(item)}>{item === "content" ? "Content" : "SEO"}</button>)}
+      {panels.map((item) => <button key={item} type="button" role="tab" aria-selected={panel === item} className={panel === item ? "active" : ""} onClick={() => setPanel(item)}>{item === "content" ? "Content" : "SEO"}</button>)}
     </div>
 
     {panel === "content" && <div className="stack" role="tabpanel">

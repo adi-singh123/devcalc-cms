@@ -5,6 +5,7 @@ import { cleanRichHtml, plainParagraphs } from "@/lib/rich-html";
 export type Kind = "blogs" | "calculators" | "pages";
 export type Status = "draft" | "published" | "archived";
 export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const managedPageSlugs = ["about", "privacy-policy", "terms", "blog", "calculators"] as const;
 
 function text(value: unknown, field: string, max: number, required = true) {
   if (typeof value !== "string" || value.length > max || (required && !value.trim())) throw new Error(`${field} is required (max ${max} characters)`);
@@ -143,7 +144,7 @@ export function validatePage(input: Record<string, unknown>) {
 export async function list(kind: Kind) {
   const table = kind === "blogs" ? "blog_posts" : kind === "calculators" ? "calculators" : "site_pages";
   const label = kind === "blogs" ? "title" : "name";
-  const where = kind === "pages" ? "WHERE slug IN ('about', 'privacy-policy', 'terms')" : "";
+  const where = kind === "pages" ? "WHERE slug IN ('about', 'privacy-policy', 'terms', 'blog', 'calculators')" : "";
   const result = await db().execute(`SELECT slug, ${label} AS title, status, updated_at FROM ${table} ${where} ORDER BY updated_at DESC LIMIT 500`);
   return result.rows;
 }
@@ -183,7 +184,7 @@ export async function writeCalculator(record: ReturnType<typeof validateCalculat
 }
 
 export async function writePage(record: ReturnType<typeof validatePage>, entrySlug: string) {
-  if (!["about", "privacy-policy", "terms"].includes(entrySlug)) throw new Error("This site page is not managed by the CMS");
+  if (!(managedPageSlugs as readonly string[]).includes(entrySlug)) throw new Error("This site page is not managed by the CMS");
   const existing = await db().execute({ sql: "SELECT body_html FROM site_pages WHERE slug = ? LIMIT 1", args: [entrySlug] });
   if (!existing.rows.length) throw new Error("Site page not found");
   if (record.body_html !== String(existing.rows[0].body_html).trim()) {
