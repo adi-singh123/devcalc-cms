@@ -277,3 +277,4 @@ button:disabled {
   .rich-text-toolbar-group { padding-right: 6px; }
   .rich-text-toolbar select { max-width: 116px; }
 }
+@import "ckeditor5/ckeditor5.css";

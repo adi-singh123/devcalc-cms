@@ -5,7 +5,7 @@ import { cleanRichHtml, plainParagraphs } from "@/lib/rich-html";
 export type Kind = "blogs" | "calculators" | "pages" | "comparisons";
 export type Status = "draft" | "published" | "archived";
 export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const managedPageSlugs = ["about", "privacy-policy", "terms", "blog", "calculators"] as const;
+const managedPageSlugs = ["about", "privacy-policy", "terms", "blog", "calculators", "compare"] as const;
 
 function text(value: unknown, field: string, max: number, required = true) {
   if (typeof value !== "string" || value.length > max || (required && !value.trim())) throw new Error(`${field} is required (max ${max} characters)`);
@@ -131,13 +131,16 @@ export function validateCalculator(input: Record<string, unknown>) {
 
 export function validateComparison(input: Record<string, unknown>) {
   const rows = Array.isArray(input.comparison_rows) ? input.comparison_rows : [];
+  const steps = Array.isArray(input.steps) ? input.steps : [];
   if (rows.length < 2 || rows.length > 30) throw new Error("Add between 2 and 30 comparison rows");
+  if (steps.length > 20) throw new Error("Add up to 20 how-to steps");
   return {
     name: text(input.name, "Comparison name", 200), description: text(input.description, "Description", 1000),
     comparison_type: text(input.comparison_type, "Calculator type", 80), left_label: text(input.left_label, "Left option", 100), right_label: text(input.right_label, "Right option", 100),
     seo_title: text(input.seo_title, "SEO title", 220), seo_description: text(input.seo_description, "SEO description", 500),
     seo_keywords_json: JSON.stringify(strings(input.seo_keywords, "Keywords")),
     comparison_rows_json: JSON.stringify(rows.map((row) => ({ criterion: text(row?.criterion, "Comparison criterion", 200), left: text(row?.left, "Left comparison value", 2000), right: text(row?.right, "Right comparison value", 2000) }))),
+    steps_json: JSON.stringify(steps.map((step, index) => ({ step: index + 1, title: text(step?.title, "How-to step title", 200), description: text(step?.description, "How-to step description", 2000) }))),
     content_html: cleanRichHtml(input.content_html ?? "", "Explanatory content", 200000),
     faqs_json: JSON.stringify(faqList(input.faqs)), related_calculator_slugs_json: JSON.stringify(strings(input.related_calculator_slugs, "Related calculators")),
     status: status(input.status),
@@ -151,6 +154,7 @@ export function validatePage(input: Record<string, unknown>) {
     seo_title: text(input.seo_title, "SEO title", 220),
     seo_description: text(input.seo_description, "SEO description", 500),
     keywords_json: JSON.stringify(strings(input.keywords, "Keywords")),
+    faqs_json: JSON.stringify(faqList(input.faqs ?? [])),
     body_html: body,
     status: status(input.status),
   };
@@ -159,7 +163,7 @@ export function validatePage(input: Record<string, unknown>) {
 export async function list(kind: Kind) {
   const table = kind === "blogs" ? "blog_posts" : kind === "calculators" ? "calculators" : kind === "comparisons" ? "comparison_pages" : "site_pages";
   const label = kind === "blogs" ? "title" : "name";
-  const where = kind === "pages" ? "WHERE slug IN ('about', 'privacy-policy', 'terms', 'blog', 'calculators')" : "";
+  const where = kind === "pages" ? "WHERE slug IN ('about', 'privacy-policy', 'terms', 'blog', 'calculators', 'compare')" : "";
   const result = await db().execute(`SELECT slug, ${label} AS title, status, updated_at FROM ${table} ${where} ORDER BY updated_at DESC LIMIT 500`);
   return result.rows;
 }

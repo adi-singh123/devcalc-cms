@@ -7,6 +7,7 @@ import SeoPreview from "@/components/SeoPreview";
 import type { RecordData } from "@/components/Dashboard";
 
 type Panel = "content" | "seo";
+type Faq = { question: string; answer: string };
 
 function legacyHtml(html: string) {
   return /<\s*(main|script|nav|svg)\b/i.test(html);
@@ -29,9 +30,12 @@ export default function PageEditor({ value, busy, onSave, onDirty }: { value: Re
   const [panel, setPanel] = useState<Panel>(["blog", "calculators"].includes(String(value.slug)) ? "seo" : "content");
   const [converted, setConverted] = useState(!legacyHtml(String(value.body_html ?? "")));
   const [preview, setPreview] = useState(false);
+  const faqs = (draft.faqs ?? []) as Faq[];
   const set = (key: string, next: unknown) => { onDirty(); setDraft((current) => ({ ...current, [key]: next })); };
+  const updateFaq = (index: number, patch: Partial<Faq>) => set("faqs", faqs.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
   const path = String(draft.canonical_path ?? `/${draft.slug}`);
   const seoOnly = ["blog", "calculators"].includes(String(draft.slug));
+  const comparisonHub = String(draft.slug) === "compare";
   const panels: Panel[] = seoOnly ? ["seo"] : ["content", "seo"];
 
   return <form className="stack" onSubmit={(event) => { event.preventDefault(); void onSave(draft); }}>
@@ -42,7 +46,7 @@ export default function PageEditor({ value, busy, onSave, onDirty }: { value: Re
 
     {panel === "content" && <div className="stack" role="tabpanel">
       <Field label="Page name" value={draft.name} onChange={(next) => set("name", next)} required />
-      {converted ? <>
+      {comparisonHub ? <><Field label="Intro description" value={draft.seo_description} onChange={(next) => set("seo_description", next)} multiline required /><div className="row between"><h3>FAQ</h3><button type="button" onClick={() => set("faqs", [...faqs, { question: "", answer: "" }])}>Add question</button></div>{faqs.map((item, index) => <div className="section stack" key={index}><Field label="Question" value={item.question} onChange={(next) => updateFaq(index, { question: next })} /><Field label="Answer" value={item.answer} onChange={(next) => updateFaq(index, { answer: next })} multiline /><button type="button" className="danger" onClick={() => set("faqs", faqs.filter((_, itemIndex) => itemIndex !== index))}>Remove question</button></div>)}</> : converted ? <>
         <div className="row between"><h3>Page body</h3><button type="button" onClick={() => setPreview(!preview)}>{preview ? "Return to editor" : "Preview page"}</button></div>
         {preview ? <iframe className="article-preview-frame" title="Page preview" sandbox="" srcDoc={String(draft.body_html ?? "")} /> : <RichTextEditor label="Page body" value={String(draft.body_html ?? "")} onChange={(next) => set("body_html", next)} hint="The public page adds its breadcrumb and structured data around this content." />}
       </> : <div className="section stack"><h3>Existing page layout</h3><p className="muted">This page was imported with layout, breadcrumb and structured-data markup. You can edit its SEO fields now. To edit its body with Tiptap, first review a clean conversion; saving the conversion replaces the old layout with the standard DevCalc page layout.</p>
