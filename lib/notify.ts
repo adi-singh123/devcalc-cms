@@ -1,6 +1,6 @@
 import "server-only";
 
-export async function notifySite(kind: "blogs" | "calculators" | "pages", slug: string, action: "saved" | "deleted" = "saved"): Promise<string | null> {
+export async function notifySite(kind: "blogs" | "calculators" | "pages" | "comparisons", slug: string, action: "saved" | "deleted" = "saved"): Promise<string | null> {
   const completed = action === "deleted" ? "Deleted" : "Saved";
   const secret = process.env.CMS_REVALIDATE_SECRET;
   const base = process.env.CMS_SITE_URL;

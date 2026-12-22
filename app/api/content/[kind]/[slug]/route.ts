@@ -1,11 +1,11 @@
 import { authenticated, sameOrigin } from "@/lib/auth";
-import { deleteBlog, read, slugPattern, validateBlog, validateCalculator, validatePage, writeBlog, writeCalculator, writePage, type Kind } from "@/lib/content";
+import { deleteBlog, read, slugPattern, validateBlog, validateCalculator, validateComparison, validatePage, writeBlog, writeCalculator, writeComparison, writePage, type Kind } from "@/lib/content";
 import { notifySite } from "@/lib/notify";
 
 type Context = { params: Promise<{ kind: string; slug: string }> };
 async function target(context: Context): Promise<{ kind: Kind; slug: string } | null> {
   const { kind, slug } = await context.params;
-  return (kind === "blogs" || kind === "calculators" || kind === "pages") && slugPattern.test(slug) ? { kind, slug } : null;
+  return (kind === "blogs" || kind === "calculators" || kind === "pages" || kind === "comparisons") && slugPattern.test(slug) ? { kind, slug } : null;
 }
 
 export async function GET(_request: Request, context: Context) {
@@ -30,6 +30,7 @@ export async function PUT(request: Request, context: Context) {
     let published = false;
     if (item.kind === "blogs") { const record = validateBlog(input); published = record.status === "published"; await writeBlog(record, item.slug); }
     else if (item.kind === "calculators") { const record = validateCalculator(input); published = record.status === "published"; await writeCalculator(record, item.slug, typeof input.updated_at === "string" ? input.updated_at : ""); }
+    else if (item.kind === "comparisons") { const record = validateComparison(input); published = record.status === "published"; await writeComparison(record, item.slug, typeof input.updated_at === "string" ? input.updated_at : ""); }
     else { const record = validatePage(input); published = record.status === "published"; await writePage(record, item.slug); }
     const warning = published || previous?.status === "published" ? await notifySite(item.kind, item.slug) : null;
     return Response.json({ ok: true, warning });

@@ -3,7 +3,7 @@ import { list, validateBlog, writeBlog, type Kind } from "@/lib/content";
 import { notifySite } from "@/lib/notify";
 
 type Context = { params: Promise<{ kind: string }> };
-function kind(value: string): Kind | null { return value === "blogs" || value === "calculators" || value === "pages" ? value : null; }
+function kind(value: string): Kind | null { return value === "blogs" || value === "calculators" || value === "pages" || value === "comparisons" ? value : null; }
 
 export async function GET(_request: Request, context: Context) {
   if (!(await authenticated())) return Response.json({ error: "Unauthorized" }, { status: 401 });

@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { cleanRichHtml, plainParagraphs } from "@/lib/rich-html";
 
-export type Kind = "blogs" | "calculators" | "pages";
+export type Kind = "blogs" | "calculators" | "pages" | "comparisons";
 export type Status = "draft" | "published" | "archived";
 export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const managedPageSlugs = ["about", "privacy-policy", "terms", "blog", "calculators"] as const;
@@ -129,6 +129,21 @@ export function validateCalculator(input: Record<string, unknown>) {
   return record;
 }
 
+export function validateComparison(input: Record<string, unknown>) {
+  const rows = Array.isArray(input.comparison_rows) ? input.comparison_rows : [];
+  if (rows.length < 2 || rows.length > 30) throw new Error("Add between 2 and 30 comparison rows");
+  return {
+    name: text(input.name, "Comparison name", 200), description: text(input.description, "Description", 1000),
+    comparison_type: text(input.comparison_type, "Calculator type", 80), left_label: text(input.left_label, "Left option", 100), right_label: text(input.right_label, "Right option", 100),
+    seo_title: text(input.seo_title, "SEO title", 220), seo_description: text(input.seo_description, "SEO description", 500),
+    seo_keywords_json: JSON.stringify(strings(input.seo_keywords, "Keywords")),
+    comparison_rows_json: JSON.stringify(rows.map((row) => ({ criterion: text(row?.criterion, "Comparison criterion", 200), left: text(row?.left, "Left comparison value", 2000), right: text(row?.right, "Right comparison value", 2000) }))),
+    content_html: cleanRichHtml(input.content_html ?? "", "Explanatory content", 200000),
+    faqs_json: JSON.stringify(faqList(input.faqs)), related_calculator_slugs_json: JSON.stringify(strings(input.related_calculator_slugs, "Related calculators")),
+    status: status(input.status),
+  };
+}
+
 export function validatePage(input: Record<string, unknown>) {
   const body = text(input.body_html, "Page HTML", 200000);
   return {
@@ -142,7 +157,7 @@ export function validatePage(input: Record<string, unknown>) {
 }
 
 export async function list(kind: Kind) {
-  const table = kind === "blogs" ? "blog_posts" : kind === "calculators" ? "calculators" : "site_pages";
+  const table = kind === "blogs" ? "blog_posts" : kind === "calculators" ? "calculators" : kind === "comparisons" ? "comparison_pages" : "site_pages";
   const label = kind === "blogs" ? "title" : "name";
   const where = kind === "pages" ? "WHERE slug IN ('about', 'privacy-policy', 'terms', 'blog', 'calculators')" : "";
   const result = await db().execute(`SELECT slug, ${label} AS title, status, updated_at FROM ${table} ${where} ORDER BY updated_at DESC LIMIT 500`);
@@ -150,7 +165,7 @@ export async function list(kind: Kind) {
 }
 
 export async function read(kind: Kind, entrySlug: string) {
-  const table = kind === "blogs" ? "blog_posts" : kind === "calculators" ? "calculators" : "site_pages";
+  const table = kind === "blogs" ? "blog_posts" : kind === "calculators" ? "calculators" : kind === "comparisons" ? "comparison_pages" : "site_pages";
   const result = await db().execute({ sql: `SELECT * FROM ${table} WHERE slug = ? LIMIT 1`, args: [entrySlug] });
   const row = result.rows[0];
   if (!row) return null;
@@ -181,6 +196,13 @@ export async function writeCalculator(record: ReturnType<typeof validateCalculat
   const keys = Object.keys(record);
   const result = await db().execute({ sql: `UPDATE calculators SET ${keys.map((key) => `${key} = ?`).join(", ")} WHERE slug = ? AND updated_at = ?`, args: [...Object.values(record), entrySlug, expectedUpdatedAt] });
   if (!result.rowsAffected) throw new Error("This calculator changed after you opened it. Reload the CMS page before saving, so newer text and images are not overwritten.");
+}
+
+export async function writeComparison(record: ReturnType<typeof validateComparison>, entrySlug: string, expectedUpdatedAt: string) {
+  if (!expectedUpdatedAt) throw new Error("Reload this comparison before saving.");
+  const keys = Object.keys(record);
+  const result = await db().execute({ sql: `UPDATE comparison_pages SET ${keys.map((key) => `${key} = ?`).join(", ")} WHERE slug = ? AND updated_at = ?`, args: [...Object.values(record), entrySlug, expectedUpdatedAt] });
+  if (!result.rowsAffected) throw new Error("This comparison changed after you opened it. Reload before saving.");
 }
 
 export async function writePage(record: ReturnType<typeof validatePage>, entrySlug: string) {
