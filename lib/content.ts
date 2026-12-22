@@ -132,7 +132,7 @@ export function validateCalculator(input: Record<string, unknown>) {
 export function validateComparison(input: Record<string, unknown>) {
   const rows = Array.isArray(input.comparison_rows) ? input.comparison_rows : [];
   const steps = Array.isArray(input.steps) ? input.steps : [];
-  if (rows.length < 2 || rows.length > 30) throw new Error("Add between 2 and 30 comparison rows");
+  if (rows.length > 30) throw new Error("Add up to 30 comparison rows");
   if (steps.length > 20) throw new Error("Add up to 20 how-to steps");
   return {
     name: text(input.name, "Comparison name", 200), description: text(input.description, "Description", 1000),
