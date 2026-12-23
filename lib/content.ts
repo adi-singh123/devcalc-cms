@@ -27,7 +27,7 @@ function slug(value: unknown) {
 function url(value: unknown, field: string, optional = false) {
   const result = text(value, field, 500, !optional);
   if (!result && optional) return result;
-  if (result.startsWith("/cms-image/") && field === "Image URL") return result;
+  if (result.startsWith("/cms-image/")) return result;
   try { if (new URL(result).protocol === "https:") return result; } catch { /* invalid */ }
   throw new Error(`${field} must be an HTTPS URL`);
 }
@@ -120,12 +120,15 @@ export function validateCalculator(input: Record<string, unknown>) {
     seo_keywords_json: JSON.stringify(strings(input.seo_keywords, "SEO keywords")),
     seo_content: cleanRichHtml(input.seo_content ?? "", "SEO content"),
     editorial_intro: text(input.editorial_intro ?? "", "Editorial intro", 5000, false),
+    content_image_url: url(input.content_image_url ?? "", "Calculator image URL", true),
+    content_image_alt: text(input.content_image_alt ?? "", "Calculator image alt text", 250, false),
     compare_with_json: JSON.stringify(strings(input.compare_with, "Compare with")),
     steps_json: JSON.stringify(steps.map((step, index) => ({ step: index + 1, title: text(step?.title, "Step title", 200), description: text(step?.description, "Step description", 2000), icon: text(step?.icon ?? "", "Step icon", 100, false) }))),
     formula_json: JSON.stringify({ title: text(formula.title, "Formula title", 200), formula: text(formula.formula, "Formula", 1000), explanation: text(formula.explanation, "Formula explanation", 5000), ...(formula.example ? { example: formula.example } : {}), ...(formula.useCases ? { useCases: strings(formula.useCases, "Use cases") } : {}) }),
     faqs_json: JSON.stringify(faqList(input.faqs)),
     status: status(input.status), is_popular: input.is_popular === true ? 1 : 0,
   };
+  if (record.content_image_url && !record.content_image_alt) throw new Error("Add alt text for the calculator image");
   return record;
 }
 
